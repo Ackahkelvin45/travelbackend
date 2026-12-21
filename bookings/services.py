@@ -125,6 +125,7 @@ def create_configurable_booking(
     accepted_policy_types: list,
     user=None,
     ip_address: str | None = None,
+    addon_dates: dict | None = None,
 ) -> Booking:
     """Create a fully-snapshotted booking for a core_plus_addons package
     (mandatory base + chosen add-ons + the highest qualifying bundle discount).
@@ -133,6 +134,7 @@ def create_configurable_booking(
     quote = compute_configurable_quote(
         package, num_guests=num_guests,
         selected_addon_codes=selected_addon_codes, payment_plan=payment_plan,
+        addon_dates=addon_dates,
     )
     assert_capacity(package, num_guests)
 
@@ -751,9 +753,9 @@ def available_addons(booking) -> list:
     on_booking = {l.get("code") for l in (booking.addons or [])}
     out = []
     for a in booking.package.addons.filter(is_active=True).select_related("group").order_by("order", "name"):
-        if a.group and a.group.selection == a.group.Selection.SINGLE:
+        if a.group and (a.group.selection == a.group.Selection.SINGLE or a.group.pick_count):
             continue
-        if a.price <= 0 or a.code in on_booking:
+        if a.price <= 0 or a.needs_date or a.code in on_booking:
             continue
         out.append(_addon_line(a, booking.num_guests))
     return out

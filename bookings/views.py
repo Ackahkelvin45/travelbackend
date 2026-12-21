@@ -298,6 +298,7 @@ class ConfigurableCheckoutView(APIView):
                 package, num_guests=data["num_guests"],
                 selected_addon_codes=data["selected_addon_codes"],
                 payment_plan=data["payment_plan"],
+                addon_dates=data["addon_dates"],
             )
         except QuoteError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -326,6 +327,7 @@ class ConfigurableCheckoutView(APIView):
                 accepted_policy_types=data["accepted_policies"],
                 user=request.user if request.user.is_authenticated else None,
                 ip_address=request.META.get("REMOTE_ADDR"),
+                addon_dates=data["addon_dates"],
             )
         except QuoteError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

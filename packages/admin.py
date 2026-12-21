@@ -159,7 +159,7 @@ class PackageAddonGroupInline(TabularInline):
     single-select, 'Experiences' multi-select)."""
     model = PackageAddonGroup
     extra = 0
-    fields = ["name", "selection", "required", "order"]
+    fields = ["name", "selection", "required", "pick_count", "order"]
     ordering = ["order"]
 
 
@@ -172,7 +172,7 @@ class PackageAddonInline(TabularInline):
     tab = True
     verbose_name_plural = "Add-ons & experiences"
     fields = ["name", "code", "group", "description", "price", "unit", "is_default", "refundable",
-              "adults_only", "requires_stay", "vehicle_capacity", "order", "is_active"]
+              "adults_only", "requires_stay", "vehicle_capacity", "needs_date", "order", "is_active"]
     ordering = ["order"]
 
 
