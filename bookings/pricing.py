@@ -317,11 +317,12 @@ def compute_configurable_quote(package, *, num_guests: int, selected_addon_codes
             if not day:
                 raise QuoteError(f"Please choose a date for '{a.name}'.")
             if day < earliest or (package.available_to and day > package.available_to):
-                raise QuoteError(f"'{a.name}' can be booked from {earliest:%d %b %Y}"
-                                 + (f" to {package.available_to:%d %b %Y}." if package.available_to else "."))
+                last = package.available_to
+                raise QuoteError(f"Please choose a date for '{a.name}' between {earliest.day} {earliest:%b}"
+                                 + (f" and {last.day} {last:%b %Y}." if last else f" {earliest:%Y} or later."))
             # Date goes in the name too, so receipts, emails and the dashboard show it unchanged.
             line["date"] = day.isoformat()
-            line["name"] = f"{a.name} · {day:%a %d %b}"
+            line["name"] = f"{a.name} · {day:%a} {day.day} {day:%b}"
         addons.append(line)
 
     subtotal = quantize(base_total + addons_total)
@@ -400,6 +401,7 @@ def build_configurable_matrix(package) -> dict:
         "discount_rules": rules,
         "installments": {
             "enabled": installments_open(package),
+            "offered": package.allow_installments,  # false = never offered, not "deadline passed"
             "deposit_minimum": str(quantize(package.deposit_minimum)) if package.deposit_minimum else None,
             "deposit_unit": package.deposit_unit,
             "final_payment_deadline": package.final_payment_deadline,
