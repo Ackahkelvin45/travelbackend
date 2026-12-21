@@ -509,6 +509,11 @@ class PackageAddonGroup(models.Model):
         help_text="Must the customer choose one? Leave off for optional groups "
                   "(include a $0 'No Hotel' default add-on so a null choice stays valid).",
     )
+    pick_count = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text="Pick-any groups only: the customer must choose exactly this many "
+                  "(e.g. 4 Enzo events). Leave empty for any number.",
+    )
     order = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -549,6 +554,11 @@ class PackageAddon(models.Model):
         default=False, help_text="Only for guests staying in Azura accommodation (e.g. airport transfers).",
     )
     vehicle_capacity = models.PositiveSmallIntegerField(default=2, help_text="Per vehicle unit only: guests per vehicle.")
+    needs_date = models.BooleanField(
+        default=False,
+        help_text="Core + add-ons only: the customer picks the date for this experience, inside the "
+                  "tour dates and never sooner than the day after tomorrow.",
+    )
     order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 

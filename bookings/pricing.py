@@ -232,12 +232,27 @@ class ConfigurableQuote:
         }
 
 
-def compute_configurable_quote(package, *, num_guests: int, selected_addon_codes, payment_plan) -> ConfigurableQuote:
+# Dated experiences: booking today greys out tomorrow too, so the venue has a
+# clear day to arrange it (Nightlife Warrior sheet, Dec 2026).
+DATE_LEAD_DAYS = 2
+
+
+def earliest_addon_date(package, today=None):
+    """First date a needs_date add-on may be booked for."""
+    from datetime import timedelta
+    from django.utils import timezone
+    soonest = (today or timezone.localdate()) + timedelta(days=DATE_LEAD_DAYS)
+    return max(soonest, package.available_from) if package.available_from else soonest
+
+
+def compute_configurable_quote(package, *, num_guests: int, selected_addon_codes, payment_plan,
+                               addon_dates=None, today=None) -> ConfigurableQuote:
     """Price a core_plus_addons selection server-side.
 
     base_total = base_price_per_person × guests; each add-on is per-person
     (× guests) or flat; the discount is the single highest rule whose required
     add-ons are all selected (never stacks), applied to the subtotal.
+    addon_dates maps a needs_date add-on's code to the date the customer chose.
     """
     from bookings.models import Booking
     from packages.models import TravelPackage
@@ -281,18 +296,33 @@ def compute_configurable_quote(package, *, num_guests: int, selected_addon_codes
                 selected.add(default.code)
             elif group.required:
                 raise QuoteError(f"Please choose an option in '{group.name}'.")
+        if group.pick_count and len(chosen) != group.pick_count:
+            raise QuoteError(f"Please choose exactly {group.pick_count} in '{group.name}'.")
 
+    addon_dates = addon_dates or {}
+    earliest = earliest_addon_date(package, today)
     addons, addons_total = [], Decimal("0")
     for code in sorted(selected, key=lambda c: (active[c].order, active[c].name)):
         a = active[code]
         qty = num_guests if a.unit == a.Unit.PER_PERSON else 1
         line_total = quantize(a.price * qty)
         addons_total += line_total
-        addons.append({
+        line = {
             "code": a.code, "name": a.name, "unit": a.unit,
             "unit_price": str(quantize(a.price)), "quantity": qty,
             "line_total": str(line_total), "refundable": a.refundable,
-        })
+        }
+        if a.needs_date:
+            day = addon_dates.get(code)
+            if not day:
+                raise QuoteError(f"Please choose a date for '{a.name}'.")
+            if day < earliest or (package.available_to and day > package.available_to):
+                raise QuoteError(f"'{a.name}' can be booked from {earliest:%d %b %Y}"
+                                 + (f" to {package.available_to:%d %b %Y}." if package.available_to else "."))
+            # Date goes in the name too, so receipts, emails and the dashboard show it unchanged.
+            line["date"] = day.isoformat()
+            line["name"] = f"{a.name} · {day:%a %d %b}"
+        addons.append(line)
 
     subtotal = quantize(base_total + addons_total)
 
@@ -332,11 +362,13 @@ def build_configurable_matrix(package) -> dict:
     for g in package.addon_groups.all():
         groups.append({
             "id": str(g.id), "name": g.name, "selection": g.selection, "required": g.required,
+            "pick_count": g.pick_count,
             "addons": [
                 {
                     "code": a.code, "name": a.name, "description": a.description,
                     "price": str(quantize(a.price)), "unit": a.unit,
                     "is_default": a.is_default, "refundable": a.refundable,
+                    "needs_date": a.needs_date,
                 }
                 for a in package.addons.filter(is_active=True, group=g)
             ],
@@ -346,6 +378,7 @@ def build_configurable_matrix(package) -> dict:
             "code": a.code, "name": a.name, "description": a.description,
             "price": str(quantize(a.price)), "unit": a.unit,
             "is_default": a.is_default, "refundable": a.refundable,
+            "needs_date": a.needs_date,
         }
         for a in package.addons.filter(is_active=True, group__isnull=True)
     ]
@@ -361,6 +394,7 @@ def build_configurable_matrix(package) -> dict:
         "base_price_per_person": str(quantize(package.base_price_per_person)) if package.base_price_per_person else None,
         "tour_start": package.available_from,
         "tour_end": package.available_to,
+        "earliest_addon_date": earliest_addon_date(package),
         "addon_groups": groups,
         "ungrouped_addons": ungrouped,
         "discount_rules": rules,

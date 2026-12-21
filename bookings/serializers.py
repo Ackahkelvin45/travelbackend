@@ -399,6 +399,10 @@ class ConfigurableCheckoutSerializer(serializers.Serializer):
         child=serializers.CharField(), default=list,
         help_text="Add-on codes the customer chose, e.g. ['hotel_mid', 'enzo_vip'].",
     )
+    addon_dates = serializers.DictField(
+        child=serializers.DateField(), default=dict,
+        help_text="Chosen date per dated add-on code, e.g. {'vine_brunch': '2026-12-29'}.",
+    )
     payment_plan = serializers.ChoiceField(choices=["full", "installment"], default="full")
     first_name = serializers.CharField(max_length=100)
     last_name = serializers.CharField(max_length=100)
